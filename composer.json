@@ -31,7 +31,7 @@
 	"prefer-stable": true,
 	"require": {
 		"php": ">=8.2",
-		"totalcms/cms": "^3.5"
+		"totalcms/cms": "^3.6"
 	},
 	"config": {
 		"allow-plugins": {
