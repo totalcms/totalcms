@@ -1,3 +1,6 @@
+# No directory listings, and no content negotiation guessing at file names
+Options -MultiViews -Indexes
+
 RewriteEngine On
 
 # Apache CGI/FastCGI strips the Authorization header before PHP sees it,
