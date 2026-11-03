@@ -32,7 +32,16 @@ if [ -d frontend ]; then
 	echo "→ Building frontend assets"
 	(
 		cd frontend
-		npm ci --no-audit --no-fund --silent
+		# `npm ci` installs exactly what the lockfile pins, but refuses to run
+		# without one, and the frontend scaffold ships none. Commit
+		# frontend/package-lock.json for repeatable deploys; until then this
+		# falls back to `npm install`.
+		if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+			npm ci --no-audit --no-fund --silent
+		else
+			echo "  (no package-lock.json: using npm install; commit the lockfile for repeatable builds)"
+			npm install --no-audit --no-fund --silent
+		fi
 		npm run build
 	)
 fi
