@@ -12,11 +12,12 @@ declare(strict_types=1);
  * `tcms builder:frontend`), so the script has no second-run use case worth
  * the footgun of an accidental layout flip.
  *
- * A pure no-op run (root + none + no-frontend) leaves the script on disk so
- * the operator can re-invoke it later. This matters for scripted installs
- * that pass `--no-install` (vendor/bin/tcms isn't there yet) or
- * `--no-interaction` (defaults get picked silently) — without the guard,
- * the script would delete itself before the operator could use it.
+ * A run that did nothing leaves the script on disk so the operator can
+ * re-invoke it later. That is a root install with no starter and no frontend,
+ * or one whose CLI step couldn't run. This matters for scripted installs that
+ * pass `--no-install` (vendor/bin/tcms isn't there yet) or `--no-interaction`
+ * (defaults get picked silently) — without the guard, the script would delete
+ * itself before the operator could use it.
  *
  * If the script fails partway, it leaves itself on disk so the operator can
  * fix the underlying issue and re-run.
@@ -33,8 +34,9 @@ declare(strict_types=1);
  *      `tcms builder:init <starter>` once chosen — the CLI imports the
  *      starter's `jumpstart.json` (pages + any demo content) automatically.
  *
- *   3. Frontend asset pipeline — only offered for root layout. Bundled
- *      into the starter command via `--frontend`, or run on its own via
+ *   3. Frontend asset pipeline — only offered for root layout, and on by
+ *      default. Installs Vite at the project root and builds. Bundled into
+ *      the starter command via `--frontend`, or run on its own via
  *      `tcms builder:frontend` when no starter was picked.
  *
  *   4. Git-managed templates — only offered for root layout. Creates a
@@ -42,7 +44,8 @@ declare(strict_types=1);
  *      "templates are git-managed": they become the committed source of
  *      truth and the dashboard template editor goes read-only. Created
  *      BEFORE the starter runs so `builder:init` scaffolds into it; seeded
- *      with the built-in default layout when no starter is chosen.
+ *      with the built-in default layout when no starter is chosen, also
+ *      before the CLI runs, so the frontend can add its stylesheet to it.
  *
  * Non-interactive runs (CI, --no-interaction, no TTY) fall back to env
  * vars or sensible defaults so this script never blocks unattended
@@ -50,7 +53,7 @@ declare(strict_types=1);
  *
  *   TCMS_LAYOUT        = root | subpath               (default: root)
  *   TCMS_STARTER       = none | <starter id>          (default: none)
- *   TCMS_FRONTEND      = 0 | 1                         (default: 0)
+ *   TCMS_FRONTEND      = 0 | 1                         (default: 1)
  *   TCMS_GIT_TEMPLATES = 0 | 1                         (default: 0)
  */
 
@@ -93,11 +96,11 @@ $layout = resolveChoice(
 	choiceMap: ['1' => 'root', '2' => 'subpath', '' => 'root'],
 );
 
-// Track whether the script actually did anything beyond default choices. A
-// pure no-op run (root layout, no starter, no frontend) leaves the script on
-// disk so the operator can re-invoke it later — common in scripted installs
-// that pass --no-install, where vendor/bin/tcms isn't there yet and the
-// non-interactive defaults would otherwise self-destruct us into oblivion.
+// Track whether the script actually did anything. A run that did nothing
+// leaves the script on disk so the operator can re-invoke it later — common in
+// scripted installs that pass --no-install, where vendor/bin/tcms isn't there
+// yet and the non-interactive defaults would otherwise self-destruct us into
+// oblivion. Choosing the frontend doesn't count until the CLI has run it.
 $didWork = false;
 
 // Whether the operator opted into git-managed templates (root layout only).
@@ -125,20 +128,20 @@ if ($layout === 'root') {
 	$frontend = resolveChoice(
 		envVar: 'TCMS_FRONTEND',
 		allowed: ['0', '1'],
-		default: '0',
+		default: '1',
 		nonInteractive: $nonInteractive,
 		prompt: <<<'TXT'
 
 			Install the frontend asset pipeline?
 
-			A Vite-based bundle for compiling CSS/JS that builder layouts
-			can reference via `{{ cms.builder.css(...) }}`. Drops a
-			`frontend/` directory at the project root. Run `npm install`
-			inside it to build assets.
+			Vite, at the project root, compiles your CSS and JS into
+			public/assets/, and builder layouts load the results with
+			`{{ cms.builder.css(...) }}`. It builds now if Node 20.19+ or
+			22.12+ is installed. Answer n if you bring your own tooling.
 
-			Choice [n]: (y/n)
+			Choice [y]: (y/n)
 			TXT,
-		choiceMap: ['y' => '1', 'yes' => '1', 'n' => '0', 'no' => '0', '' => '0'],
+		choiceMap: ['y' => '1', 'yes' => '1', 'n' => '0', 'no' => '0', '' => '1'],
 	);
 
 	$gitTemplates = resolveChoice(
@@ -170,16 +173,16 @@ if ($layout === 'root') {
 		$didWork = true;
 	}
 
-	if ($starter !== 'none' || $frontend === '1') {
-		dispatchBuilderCommands($tcmsBin, $starter, $frontend === '1');
-		$didWork = true;
-	}
-
 	// Git-managed with no starter would leave ./builder empty — and an empty
 	// git-managed builder is locked with nothing to edit. Seed the built-in
-	// default layout so there's a baseline to extend.
+	// default layout so there's a baseline to extend. Before the CLI runs, so
+	// `tcms builder:frontend` can add its stylesheet to that layout.
 	if ($gitTemplates === '1' && $starter === 'none') {
 		seedBuilderDefaults($cmsPackageDir, $builderDir);
+	}
+
+	if (($starter !== 'none' || $frontend === '1') && dispatchBuilderCommands($tcmsBin, $starter, $frontend === '1')) {
+		$didWork = true;
 	}
 }
 
@@ -353,11 +356,14 @@ function promptStarter(array $starters, bool $nonInteractive): string
  *   starter only        -> tcms builder:init <starter>
  *   frontend only       -> tcms builder:frontend
  *   neither             -> nothing (silent)
+ *
+ * Returns whether the CLI ran and succeeded, so a run that couldn't do the
+ * work leaves this script on disk.
  */
-function dispatchBuilderCommands(string $tcmsBin, string $starter, bool $frontend): void
+function dispatchBuilderCommands(string $tcmsBin, string $starter, bool $frontend): bool
 {
 	if ($starter === 'none' && !$frontend) {
-		return;
+		return false;
 	}
 
 	if (!is_executable($tcmsBin)) {
@@ -369,7 +375,7 @@ function dispatchBuilderCommands(string $tcmsBin, string $starter, bool $fronten
 			echo "      vendor/bin/tcms builder:frontend\n";
 		}
 
-		return;
+		return false;
 	}
 
 	if ($starter !== 'none') {
@@ -392,7 +398,11 @@ function dispatchBuilderCommands(string $tcmsBin, string $starter, bool $fronten
 
 	if ($exitCode !== 0) {
 		echo "==> CLI command exited non-zero ({$exitCode}). You can retry manually with the command above.\n";
+
+		return false;
 	}
+
+	return true;
 }
 
 // ===================== file ops =====================================

@@ -13,7 +13,7 @@ The installer will prompt you once Composer finishes:
 
 1. **Layout** — `root` (T3 owns the whole domain) or `subpath` (T3 lives at `/tcms/`, leaving `public/` free for your own frontend build). Subpath reorganizes the front controller and rewrite rules automatically.
 2. **Starter pack** (root layout only) — pick `none`, `minimal`, `blog`, `business`, or `portfolio`. Imports a Builder pack with sample pages, layouts, and seed content.
-3. **Frontend asset pipeline** (root layout only) — copies a Vite-based bundle into `frontend/` so you can compile CSS/JS that builder layouts reference. Skip if you're bringing your own asset tooling.
+3. **Frontend asset pipeline** (root layout only, on by default) — installs Vite at the project root and builds your CSS and JS into `public/assets/`. Answer `n` if you're bringing your own asset tooling. Building needs Node 20.19+ or 22.12+; without it, the files are installed and you can build later.
 
 Point your web server's document root to `public/`, then visit `/` (root) or `/tcms/` (subpath) — the setup wizard takes over from there.
 
@@ -28,13 +28,13 @@ TCMS_FRONTEND=1 \
   composer create-project totalcms/totalcms mysite
 ```
 
-Defaults: `TCMS_LAYOUT=root`, `TCMS_STARTER=none`, `TCMS_FRONTEND=0`.
+Defaults: `TCMS_LAYOUT=root`, `TCMS_STARTER=none`, `TCMS_FRONTEND=1`.
 
 The installer self-destructs once it finishes, so to add a starter or the frontend pipeline after the fact, use the CLI directly:
 
 ```bash
 vendor/bin/tcms builder:init blog    # install a starter
-vendor/bin/tcms builder:frontend     # install the Vite frontend scaffold
+vendor/bin/tcms builder:frontend     # install and build the Vite pipeline
 ```
 
 ## Project Structure

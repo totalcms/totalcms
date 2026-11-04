@@ -28,14 +28,13 @@ cd "$PROJECT_ROOT"
 echo "→ Installing PHP dependencies"
 composer install --no-dev --optimize-autoloader --no-interaction --no-progress
 
-if [ -d frontend ]; then
+# `npm ci` installs exactly what the lockfile pins, but refuses to run without
+# one, and the frontend scaffold ships none. Commit package-lock.json for
+# repeatable deploys; until then this falls back to `npm install`.
+build_frontend() {
 	echo "→ Building frontend assets"
 	(
-		cd frontend
-		# `npm ci` installs exactly what the lockfile pins, but refuses to run
-		# without one, and the frontend scaffold ships none. Commit
-		# frontend/package-lock.json for repeatable deploys; until then this
-		# falls back to `npm install`.
+		cd "$1"
 		if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
 			npm ci --no-audit --no-fund --silent
 		else
@@ -44,6 +43,14 @@ if [ -d frontend ]; then
 		fi
 		npm run build
 	)
+}
+
+# Older sites keep their pipeline in frontend/, and may have an unrelated
+# package.json at the root.
+if [ -d frontend ]; then
+	build_frontend frontend
+elif [ -f package.json ]; then
+	build_frontend .
 fi
 
 echo "→ Running Total CMS deploy cleanup"

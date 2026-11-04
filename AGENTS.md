@@ -12,7 +12,7 @@ is stored as JSON files on disk. The CMS core is installed via Composer into
 
 - **Backend**: PHP 8.2+, Slim 4, Twig 3, PHP-DI
 - **Storage**: flat-file JSON (no SQL, no migrations)
-- **Frontend**: server-rendered Twig; optional Vite pipeline under `frontend/`
+- **Frontend**: server-rendered Twig; Vite pipeline at the project root, when installed
 - **Admin**: built-in admin UI with a form builder, 20+ field types, and a
   Site Builder for dynamic pages
 
@@ -70,7 +70,9 @@ data, which may be stale or wrong about exact Twig signatures and field options.
 ├── public/
 │   ├── index.php         # Front controller (web entry point)
 │   └── .htaccess         # Apache rewrite rules
-├── frontend/             # (optional) Vite asset pipeline — present only if installed
+├── css/, js/             # Source for the Vite pipeline, when installed
+├── package.json          # Node packages for the Vite pipeline
+├── vite.config.js        # Builds css/ and js/ into public/assets/
 ├── tcms-data/            # Content storage (JSON). Created at runtime. NOT committed.
 ├── vendor/totalcms/cms/  # The CMS core — do NOT edit; it's replaced on update
 └── composer.json
@@ -88,7 +90,7 @@ vendor/bin/tcms info                 # environment + config summary
 vendor/bin/tcms collection:list      # list collections
 vendor/bin/tcms object:list <coll>   # list objects in a collection
 vendor/bin/tcms builder:init <name>  # scaffold a Site Builder starter (e.g. blog, business)
-vendor/bin/tcms builder:frontend     # add the Vite frontend pipeline
+vendor/bin/tcms builder:frontend     # add and build the Vite pipeline
 vendor/bin/tcms cache:clear          # clear caches
 ```
 
@@ -110,9 +112,10 @@ step-by-step build workflows, see the agent skill at `.claude/skills/totalcms/`
 - **Site Builder pages** are dynamic: a page record in the `builder-pages`
   collection is served at request time — there is no build/generate step.
   Builder templates live under `tcms-data/builder/{layouts,pages,partials,macros}/`.
-- **Frontend assets**: if `frontend/` exists, it's a Vite project that compiles
-  into `public/assets/` (git-ignored build output). Run `cd frontend && npm install
-  && npm run build`. Reference compiled files in layouts with
+- **Frontend assets**: if `vite.config.js` exists at the project root, edit `css/`
+  and `js/`, then run `npm run build`. That compiles into `public/assets/`, which is
+  git-ignored build output and is wiped on every build. Without Vite, `public/assets/`
+  holds your own files, so commit them. Either way, layouts use
   `{{ cms.builder.css('css/style.css') }}` and friends.
 - **`composer.lock` is intentionally git-ignored** — the resolved lock differs
   by platform for this project, so it isn't committed.

@@ -3,7 +3,7 @@
 /tmp/
 /logs/
 /tcms-data/
-/frontend/node_modules/
+/node_modules/
 .DS_Store
 composer.lock
 
