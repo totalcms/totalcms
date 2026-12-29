@@ -12,8 +12,8 @@ cd mysite
 The installer will prompt you once Composer finishes:
 
 1. **Layout** — `root` (T3 owns the whole domain) or `subpath` (T3 lives at `/tcms/`, leaving `public/` free for your own frontend build). Subpath reorganizes the front controller and rewrite rules automatically.
-2. **Starter pack** (root layout only) — pick `none`, `minimal`, `blog`, `business`, or `portfolio`. Imports a Builder pack with sample pages, layouts, and seed content.
-3. **Frontend asset pipeline** (root layout only, on by default) — installs Vite at the project root and builds your CSS and JS into `public/assets/`. Answer `n` if you're bringing your own asset tooling. Building needs Node 20.19+ or 22.12+; without it, the files are installed and you can build later.
+2. **Starter pack** (root layout only) — pick `none`, `minimal`, `blog`, `business`, or `portfolio`. Imports a Builder pack with sample pages, layouts, and seed content. `none` is a bare install: no sample pages, no frontend pipeline, and no further questions.
+3. **Frontend asset pipeline** (root layout with a starter, on by default) — installs Vite at the project root and builds your CSS and JS into `public/assets/`. Answer `n` if you're bringing your own asset tooling. Building needs Node 20.19+ or 22.12+; without it, the files are installed and you can build later.
 
 Point your web server's document root to `public/`, then visit `/` (root) or `/tcms/` (subpath) — the setup wizard takes over from there.
 
@@ -28,7 +28,7 @@ TCMS_FRONTEND=1 \
   composer create-project totalcms/totalcms mysite
 ```
 
-Defaults: `TCMS_LAYOUT=root`, `TCMS_STARTER=none`, `TCMS_FRONTEND=1`.
+Defaults: `TCMS_LAYOUT=root`, `TCMS_STARTER=none`, and `TCMS_FRONTEND=1` with a starter or `0` without one.
 
 The installer self-destructs once it finishes, so to add a starter or the frontend pipeline after the fact, use the CLI directly:
 

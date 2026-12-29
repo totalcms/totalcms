@@ -34,18 +34,23 @@ declare(strict_types=1);
  *      `tcms builder:init <starter>` once chosen — the CLI imports the
  *      starter's `jumpstart.json` (pages + any demo content) automatically.
  *
- *   3. Frontend asset pipeline — only offered for root layout, and on by
- *      default. Installs Vite at the project root and builds. Bundled into
- *      the starter command via `--frontend`, or run on its own via
- *      `tcms builder:frontend` when no starter was picked.
+ *      Picking `none` means a bare install: questions 3 and 4 are not asked
+ *      and both stay off, unless their env vars turn them on.
  *
- *   4. Git-managed templates — only offered for root layout. Creates a
- *      `builder/` folder at the project root, which Total CMS detects as
- *      "templates are git-managed": they become the committed source of
- *      truth and the dashboard template editor goes read-only. Created
- *      BEFORE the starter runs so `builder:init` scaffolds into it; seeded
- *      with the built-in default layout when no starter is chosen, also
- *      before the CLI runs, so the frontend can add its stylesheet to it.
+ *   3. Frontend asset pipeline — only offered for root layout with a
+ *      starter, and on by default. Installs Vite at the project root and
+ *      builds. Bundled into the starter command via `--frontend`, or run on
+ *      its own via `tcms builder:frontend` when TCMS_FRONTEND=1 asks for it
+ *      without a starter.
+ *
+ *   4. Git-managed templates — only offered for root layout with a starter.
+ *      Creates a `builder/` folder at the project root, which Total CMS
+ *      detects as "templates are git-managed": they become the committed
+ *      source of truth and the dashboard template editor goes read-only.
+ *      Created BEFORE the starter runs so `builder:init` scaffolds into it.
+ *      When TCMS_GIT_TEMPLATES=1 turns it on without a starter, it is seeded
+ *      with the built-in default layout, also before the CLI runs, so the
+ *      frontend can add its stylesheet to it.
  *
  * Non-interactive runs (CI, --no-interaction, no TTY) fall back to env
  * vars or sensible defaults so this script never blocks unattended
@@ -53,7 +58,7 @@ declare(strict_types=1);
  *
  *   TCMS_LAYOUT        = root | subpath               (default: root)
  *   TCMS_STARTER       = none | <starter id>          (default: none)
- *   TCMS_FRONTEND      = 0 | 1                         (default: 1)
+ *   TCMS_FRONTEND      = 0 | 1                         (default: 1, or 0 with no starter)
  *   TCMS_GIT_TEMPLATES = 0 | 1                         (default: 0)
  */
 
@@ -125,11 +130,15 @@ if ($layout === 'root') {
 	$starters = discoverStarters($cmsPackageDir);
 	$starter  = promptStarter($starters, $nonInteractive);
 
+	// `none` is a bare install: don't ask about the frontend or git-managed
+	// templates, and leave both off unless their env vars turn them on.
+	$bare = $starter === 'none';
+
 	$frontend = resolveChoice(
 		envVar: 'TCMS_FRONTEND',
 		allowed: ['0', '1'],
-		default: '1',
-		nonInteractive: $nonInteractive,
+		default: $bare ? '0' : '1',
+		nonInteractive: $nonInteractive || $bare,
 		prompt: <<<'TXT'
 
 			Install the frontend asset pipeline?
@@ -148,7 +157,7 @@ if ($layout === 'root') {
 		envVar: 'TCMS_GIT_TEMPLATES',
 		allowed: ['0', '1'],
 		default: '0',
-		nonInteractive: $nonInteractive,
+		nonInteractive: $nonInteractive || $bare,
 		prompt: <<<'TXT'
 
 			Manage Site Builder templates with git?
@@ -313,7 +322,7 @@ function promptStarter(array $starters, bool $nonInteractive): string
 	echo "\n";
 	echo "Pick a starter pack to seed the install with sample pages and content:\n";
 	echo "\n";
-	echo "  [0] none — empty install, set everything up yourself\n";
+	echo "  [0] none      bare Total CMS: no sample pages, no frontend pipeline\n";
 
 	$indexed = array_values($starters);
 	foreach ($indexed as $i => $starter) {
